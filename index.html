@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<title>Wi-Fi Secure Channel Creator</title>
+<style>
+body { background:#0f172a; color:#e2e8f0; font-family:Segoe UI,sans-serif; padding:30px; }
+.card { background:#111827; padding:25px; border-radius:12px; max-width:600px; box-shadow:0 0 25px rgba(0,0,0,0.4); }
+input, button { padding:10px; margin:6px 0; border-radius:8px; border:none; width:100%; }
+input { background:#1f2937; color:white; }
+button { background:#2563eb; color:white; cursor:pointer; font-weight:bold; }
+button:hover { opacity:0.9; }
+.small-btn { background:#334155; font-size:13px; margin-top:4px; }
+.danger { background:#dc2626; }
+.net { background:#0b1220; padding:15px; border-radius:10px; margin-top:15px; border-left:5px solid #22c55e; }
+.confirm-text { color:#22c55e; cursor:pointer; text-decoration:underline; font-size:14px; margin-top:4px; display:inline-block; }
+.confirmed { color:#0f172a; text-decoration:none; cursor:default; }
+</style>
+</head>
+<body>
+
+<div class="card">
+<h2>Wi-Fi Secure Channel Creator</h2>
+
+<label>Meno tvojej Wi-Fi (SSID):</label>
+<input id="ssidName" placeholder="Zadaj názov Wi-Fi">
+
+<label>Heslo Wi-Fi (SSID):</label>
+<input id="ssidPass" type="password">
+<button class="small-btn" onclick="toggleInput('ssidPass')">Zobraziť / Skryť heslo</button>
+
+<label>Meno secure kanála:</label>
+<input id="chanName" placeholder="Zadaj názov kanála">
+
+<label>Heslo secure kanála:</label>
+<input id="chanPass" type="password" placeholder="Zadaj heslo alebo nechaj prázdne pre generovanie">
+<button class="small-btn" onclick="toggleInput('chanPass')">Zobraziť / Skryť</button>
+<button class="small-btn" onclick="generatePassword()">Generovať heslo</button>
+
+<!-- Overenie vlastníctva Wi-Fi -->
+<p>
+  <span id="confirmWifiText" class="confirm-text">Ťuknutím TU overíte, že je to vaša Wi-Fi</span>
+</p>
+
+<button class="small-btn" onclick="createChannel()">Vytvoriť secure kanál</button>
+<button class="small-btn danger" onclick="deleteChannel()">Vymazať kanál</button>
+
+<div id="list"></div>
+</div>
+
+<script>
+const ssidName = document.getElementById("ssidName");
+const ssidPass = document.getElementById("ssidPass");
+const chanName = document.getElementById("chanName");
+const chanPass = document.getElementById("chanPass");
+const list = document.getElementById("list");
+const confirmWifiText = document.getElementById("confirmWifiText");
+
+let channel = JSON.parse(localStorage.getItem("channel")) || null;
+let wifiConfirmed = false;
+
+// Kliknutím na text Wi-Fi overenie
+confirmWifiText.addEventListener("click", () => {
+  wifiConfirmed = true;
+  alert("Wi-Fi overená!");
+  confirmWifiText.classList.add("confirmed");
+});
+
+// Zobrazenie / skrytie hesla
+function toggleInput(id) {
+  const input = document.getElementById(id);
+  input.type = input.type === "password" ? "text" : "password";
+}
+
+// Generovanie náhodného hesla
+function generateRandomString(length = 12) {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  let str = "";
+  for(let i=0;i<length;i++) str += chars[Math.floor(Math.random()*chars.length)];
+  return str;
+}
+
+function generatePassword() {
+  chanPass.value = generateRandomString();
+}
+
+// Vytvorenie secure kanála
+function createChannel() {
+  const name = ssidName.value.trim();
+  const pass = ssidPass.value.trim();
+  const secureName = chanName.value.trim() || name + "_SECURE";
+  let securePass = chanPass.value.trim();
+
+  if(!name) return alert("Zadaj meno Wi-Fi!");
+  if(!pass || pass.length < 8) return alert("Wi-Fi heslo musí mať minimálne 8 znakov!");
+  if(!wifiConfirmed) return alert("Musíte ťuknúť TU, aby ste overili, že je to vaša Wi-Fi!");
+
+  if(!securePass) securePass = generateRandomString();
+
+  channel = {
+    ssidName: name,
+    ssidPass: pass,
+    secureName: secureName,
+    securePass: securePass
+  };
+
+  localStorage.setItem("channel", JSON.stringify(channel));
+  render();
+
+  // Vyčistenie formulára
+  chanName.value = "";
+  chanPass.value = "";
+  wifiConfirmed = false;
+  confirmWifiText.classList.remove("confirmed");
+}
+
+// Vymazanie kanála
+function deleteChannel() {
+  if(confirm("Naozaj chceš vymazať secure kanál?")) {
+    localStorage.removeItem("channel");
+    channel = null;
+    render();
+    // Vyčistenie formulára
+    ssidName.value = "";
+    ssidPass.value = "";
+    chanName.value = "";
+    chanPass.value = "";
+    wifiConfirmed = false;
+    confirmWifiText.classList.remove("confirmed");
+  }
+}
+
+// Zobrazenie uloženého kanála
+function render() {
+  if(!channel) {
+    list.innerHTML = "";
+    return;
+  }
+
+  list.innerHTML = `
+    <div class="net">
+      <strong>SSID: ${channel.ssidName}</strong><br>
+      Heslo: ${channel.ssidPass ? "••••••••" : "Žiadne"}
+      ${channel.ssidPass ? `<button class="small-btn" onclick="alert('${channel.ssidPass}')">Zobraziť</button>` : ""}
+    </div>
+    <div class="net">
+      <strong>${channel.secureName}</strong><br>
+      Heslo: ${channel.securePass ? "••••••••" : "Žiadne"}
+      ${channel.securePass ? `<button class="small-btn" onclick="alert('${channel.securePass}')">Zobraziť</button>` : ""}
+    </div>
+  `;
+}
+
+// Načítanie pri štarte
+render();
+</script>
+
+</body>
+</html>
